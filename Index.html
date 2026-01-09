@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trade Journey Calculator</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@400;600;700&display=swap" rel="stylesheet">
+
+
+    <style>
+        :root { --primary: #0f172a; --accent: #3b82f6; --bg: #f1f5f9; --text: #1e293b; --success: #10b981; --danger: #ef4444; }
+        body { font-family: 'Noto Sans Gujarati', sans-serif; background: var(--bg); color: var(--text); padding: 20px; display: flex; flex-direction: column; align-items: center; }
+
+
+        .card { background: white; width: 100%; max-width: 450px; padding: 25px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: var(--primary); margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 15px; }
+        
+        .input-group { margin-bottom: 15px; }
+        label { display: block; font-weight: 600; margin-bottom: 5px; color: #64748b; }
+        input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; outline: none; box-sizing: border-box; }
+        input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
+
+
+        .btn-group { display: flex; gap: 10px; margin-top: 20px; }
+        button { flex: 1; padding: 12px; border: none; border-radius: 8px; color: white; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-calc { background: var(--primary); }
+        .btn-pdf { background: var(--danger); }
+        button:active { transform: scale(0.98); }
+
+
+        #resultSection { width: 100%; max-width: 1000px; display: none; margin-top: 30px; }
+        
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: white; padding: 15px; border-radius: 10px; text-align: center; border: 1px solid #e2e8f0; }
+        .stat-card small { display: block; color: #64748b; font-size: 0.85rem; margin-bottom: 5px; }
+        .stat-card strong { font-size: 1.2rem; color: var(--primary); }
+        .final-stat { background: #ecfdf5; border-color: #10b981; }
+        .final-stat strong { color: #047857; font-size: 1.4rem; }
+
+
+        .table-wrapper { overflow-x: auto; background: white; border-radius: 12px; padding: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        table { width: 100%; border-collapse: collapse; min-width: 900px; font-size: 0.9rem; }
+        th { background: var(--primary); color: white; padding: 12px; text-align: center; }
+        td { padding: 10px; border-bottom: 1px solid #f1f5f9; text-align: center; }
+        
+        .trade-col { font-weight: bold; color: var(--accent); }
+        .profit { color: var(--success); font-weight: bold; }
+        .expense { color: var(--danger); font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+
+
+<div class="card">
+    <h2>🎯 ટ્રેડ જર્ની કેલ્ક્યુલેટર</h2>
+    
+    <div class="input-group">
+        <label>શરૂઆતની મૂડી (Capital ₹)</label>
+        <input type="number" id="capital" value="50000">
+    </div>
+    <div class="input-group">
+        <label>એક ટ્રેડમાં નફો (% Profit per Trade)</label>
+        <input type="number" id="percent" value="5">
+    </div>
+    <div class="input-group">
+        <label>કેટલા ટ્રેડ કરવા છે? (No. of Trades)</label>
+        <input type="number" id="tradeCount" value="20">
+    </div>
+    <div class="input-group">
+        <label>ઇન્કમ ટેક્સ (%)</label>
+        <input type="number" id="taxRate" value="30">
+    </div>
+
+
+    <div class="btn-group">
+        <button class="btn-calc" onclick="calculate()">ગણતરી કરો</button>
+        <button class="btn-pdf" onclick="downloadPDF()">PDF ડાઉનલોડ</button>
+    </div>
+</div>
+
+
+<div id="resultSection">
+    <div class="stats-grid">
+        <div class="stat-card">
+            <small>શરૂઆતની મૂડી</small>
+            <strong id="dispStart">₹0</strong>
+        </div>
+        <div class="stat-card">
+            <small>કુલ ગ્રોસ પ્રોફિટ</small>
+            <strong id="dispGross" style="color:#16a34a;">₹0</strong>
+        </div>
+        <div class="stat-card">
+            <small>કુલ ખર્ચ (Brokerage+Tax)</small>
+            <strong id="dispCharges" style="color:#dc2626;">₹0</strong>
+        </div>
+        <div class="stat-card final-stat">
+            <small>અંતિમ મૂડી (After Tax)</small>
+            <strong id="dispFinal">₹0</strong>
+        </div>
+    </div>
+
+
+    <div class="table-wrapper">
+        <table id="tradeTable">
+            <thead>
+                <tr>
+                    <th>Trade #</th>
+                    <th>Start Cap</th>
+                    <th>Gross Profit</th>
+                    <th>Brokerage</th>
+                    <th>Other Taxes</th>
+                    <th>GST (18%)</th>
+                    <th>Total Exp</th>
+                    <th>Net Profit</th>
+                    <th>Closing Cap</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+    <p style="text-align: center; color: #94a3b8; margin-top: 15px; font-size: 0.8rem;">Generated by USMILE ENTERPRISE</p>
+</div>
+
+
+<script>
+    function formatMoney(num) {
+        return '₹' + Math.round(num).toLocaleString('en-IN');
+    }
+
+
+    let reportData = [];
+    let summaryData = {};
+
+
+    function calculate() {
+        let capital = parseFloat(document.getElementById('capital').value);
+        let percent = parseFloat(document.getElementById('percent').value);
+        let tradeCount = parseInt(document.getElementById('tradeCount').value);
+        let taxRate = parseFloat(document.getElementById('taxRate').value);
+
+
+        if(!capital || !percent || !tradeCount) return alert("વિગતો ભરો");
+
+
+        let tbody = document.querySelector("#tradeTable tbody");
+        tbody.innerHTML = "";
+        reportData = [];
+
+
+        let currentCap = capital;
+        let startCap = capital;
+        let totalGross = 0;
+        let totalExp = 0;
+
+
+        for(let i=1; i<=tradeCount; i++) {
+            // Profit Calculation per Trade
+            let grossProfit = currentCap * (percent / 100);
+            
+            // Tax Logic (Kotak Securities Standard)
+            let buyVal = currentCap;
+            let sellVal = currentCap + grossProfit;
+            let turnover = buyVal + sellVal;
+
+
+            let brokerage = 20; // Flat 20 per trade
+            let txnCharge = turnover * 0.00053; // Exchange Txn + SEBI approx
+            let stampDuty = buyVal * 0.00003; // Buy side
+            let stt = sellVal * 0.000625; // Sell side (Intraday/F&O Mix Avg) -> Adjusted for accuracy
+            
+            // For F&O STT is 0.1% on Sell (Options) or 0.02% (Futures). 
+            // Let's use Option Sell STT 0.0625% as average blend or 0.1% strict?
+            // User's document showed high STT, so let's keep 0.0625% (Standard Option Sell)
+            stt = sellVal * (0.0625 / 100);
+
+
+            let gstBase = brokerage + txnCharge; 
+            let gst = gstBase * 0.18;
+            
+            let otherTaxes = txnCharge + stampDuty + stt;
+            let dailyTotalTax = brokerage + otherTaxes + gst;
+            
+            let netProfit = grossProfit - dailyTotalTax;
+            let closing = currentCap + netProfit;
+
+
+            // Accumulate
+            totalGross += grossProfit;
+            totalExp += dailyTotalTax;
+
+
+            // Add Row
+            let row = `<tr>
+                <td class="trade-col">Trade ${i}</td>
+                <td>${formatMoney(currentCap)}</td>
+                <td class="profit">+${formatMoney(grossProfit)}</td>
+                <td>${brokerage.toFixed(0)}</td>
+                <td>${otherTaxes.toFixed(0)}</td>
+                <td>${gst.toFixed(0)}</td>
+                <td class="expense">-${formatMoney(dailyTotalTax)}</td>
+                <td style="font-weight:bold; color:${netProfit>0?'#16a34a':'#dc2626'}">${formatMoney(netProfit)}</td>
+                <td>${formatMoney(closing)}</td>
+            </tr>`;
+            tbody.innerHTML += row;
+
+
+            reportData.push([`Trade ${i}`, formatMoney(currentCap), formatMoney(grossProfit), brokerage.toFixed(0), otherTaxes.toFixed(0), gst.toFixed(0), formatMoney(dailyTotalTax), formatMoney(netProfit), formatMoney(closing)]);
+
+
+            currentCap = closing;
+        }
+
+
+        // Final Taxes
+        let totalProfit = currentCap - startCap;
+        let incomeTax = totalProfit > 0 ? totalProfit * (taxRate/100) : 0;
+        let finalHand = currentCap - incomeTax;
+
+
+        // Update Summary
+        document.getElementById('resultSection').style.display = 'block';
+        document.getElementById('dispStart').innerText = formatMoney(startCap);
+        document.getElementById('dispGross').innerText = formatMoney(totalGross);
+        document.getElementById('dispCharges').innerText = formatMoney(totalExp);
+        document.getElementById('dispFinal').innerText = formatMoney(finalHand);
+
+
+        summaryData = {
+            start: startCap,
+            gross: totalGross,
+            charges: totalExp,
+            incomeTax: incomeTax,
+            final: finalHand
+        };
+    }
+
+
+    function downloadPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'landscape' });
+
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(18);
+        doc.setTextColor(15, 23, 42);
+        doc.text("USMILE ENTERPRISE - Trade Journey Plan", 14, 15);
+
+
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        
+        let y = 25;
+        doc.text(`Initial Capital: ${formatMoney(summaryData.start)}`, 14, y);
+        doc.text(`Total Gross Profit: ${formatMoney(summaryData.gross)}`, 80, y);
+        doc.text(`Total Charges: ${formatMoney(summaryData.charges)}`, 150, y);
+        
+        y += 7;
+        doc.text(`Income Tax: ${formatMoney(summaryData.incomeTax)}`, 14, y);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(22, 163, 74);
+        doc.text(`FINAL IN-HAND: ${formatMoney(summaryData.final)}`, 80, y);
+
+
+        doc.autoTable({
+            head: [['Trade #', 'Start', 'Gross P&L', 'Brok.', 'Other Tax', 'GST', 'Total Exp', 'Net P&L', 'Closing']],
+            body: reportData,
+            startY: y + 10,
+            theme: 'grid',
+            headStyles: { fillColor: [15, 23, 42] },
+            styles: { fontSize: 9, halign: 'center' },
+            columnStyles: {
+                2: { textColor: [22, 163, 74] },
+                6: { textColor: [220, 38, 38] },
+                7: { fontStyle: 'bold' }
+            }
+        });
+
+
+        doc.save('Trade_Journey_Plan.pdf');
+    }
+</script>
+
+
+</body>
+</html>
+
